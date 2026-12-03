@@ -119,6 +119,12 @@ spec:
             - name: keycloak-corta-login-theme
               mountPath: /opt/keycloak/themes/corta/login
               readOnly: true
+            - name: keycloak-lavajato-login-theme
+              mountPath: /opt/keycloak/themes/lavajato/login
+              readOnly: true
+            - name: keycloak-lavajato-email-theme
+              mountPath: /opt/keycloak/themes/lavajato/email
+              readOnly: true
           ports:
             - name: http
               containerPort: 8080
@@ -208,4 +214,37 @@ spec:
                 path: resources/fonts/nunito-latin-800-normal.woff2
               - key: favicon.ico
                 path: resources/img/favicon.ico
+        - name: keycloak-lavajato-login-theme
+          projected:
+            sources:
+              - configMap:
+                  name: keycloak-lavajato-login-theme
+                  items:
+                    - key: theme.properties
+                      path: theme.properties
+                    - key: lavajato.css
+                      path: resources/css/lavajato.css
+                    - key: ofl-lato.txt
+                      path: resources/fonts/OFL-LICENSE-Lato.txt
+                    - key: lato400.woff2
+                      path: resources/fonts/lato-latin-400-normal.woff2
+                    - key: lato700.woff2
+                      path: resources/fonts/lato-latin-700-normal.woff2
+                    - key: lato900.woff2
+                      path: resources/fonts/lato-latin-900-normal.woff2
+              - configMap:
+                  name: keycloak-lavajato-brand-theme
+                  items:
+                    - key: logo-light.webp
+                      path: resources/img/logo-light.webp
+                    - key: logo-dark.webp
+                      path: resources/img/logo-dark.webp
+        - name: keycloak-lavajato-email-theme
+          configMap:
+            name: keycloak-lavajato-email-theme
+            items:
+              - key: theme.properties
+                path: theme.properties
+              - key: template.ftl
+                path: html/template.ftl
 

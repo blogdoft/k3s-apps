@@ -6,3 +6,4 @@ resources:
   - keycloak-blogdoft-theme.yaml
   - keycloak-service-management-theme.yaml
   - keycloak-corta-theme.yaml
+  - keycloak-lavajato-theme.yaml
