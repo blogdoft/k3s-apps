@@ -218,6 +218,13 @@ data:
 
         #kc-header-wrapper.pf-v5-c-brand { background-image: url('../img/logo-dark.webp'); }
     }
+    /* O Keycloak já oferece o botão de mostrar/ocultar senha; esconde o do navegador (Edge, IE e Chromium) para não aparecerem dois olhos. */
+    input[type='password']::-ms-reveal,
+    input[type='password']::-ms-clear,
+    input[type='password']::-webkit-credentials-auto-fill-button,
+    input[type='password']::-webkit-textfield-decoration-container .reveal {
+        display: none !important;
+    }
   ofl-lato.txt: |
     Google Inc.
 
