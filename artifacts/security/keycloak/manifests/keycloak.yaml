@@ -172,7 +172,7 @@ spec:
               - key: theme.properties
                 path: theme.properties
               - key: glass.css
-                path: resources/css/glass-v1.css
+                path: resources/css/glass-v2.css
               - key: template.ftl
                 path: template.ftl
         - name: keycloak-service-management-login-theme
