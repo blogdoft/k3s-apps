@@ -7,44 +7,411 @@ metadata:
     app.kubernetes.io/component: theme
     app.kubernetes.io/name: keycloak
 data:
+  template.ftl: |
+    <#-- Copia de keycloak.v2/login/template.ftl (26.7.x) com a classe glass-page no body; o visual vem do CSS. -->
+    <#import "field.ftl" as field>
+    <#import "footer.ftl" as loginFooter>
+    <#import "theme-resources.ftl" as themeResourceTags>
+    <#macro username>
+      <#assign label>
+        <#if !realm.loginWithEmailAllowed>${msg("username")}<#elseif !realm.registrationEmailAsUsername>${msg("usernameOrEmail")}<#else>${msg("email")}</#if>
+      </#assign>
+      <@field.group name="username" label=label>
+        <div class="${properties.kcInputGroup}">
+          <div class="${properties.kcInputGroupItemClass} ${properties.kcFill}">
+            <span class="${properties.kcInputClass} ${properties.kcFormReadOnlyClass}">
+              <input id="kc-attempted-username" value="${auth.attemptedUsername}" readonly>
+            </span>
+          </div>
+          <div class="${properties.kcInputGroupItemClass}">
+            <button id="reset-login" class="${properties.kcFormPasswordVisibilityButtonClass} kc-login-tooltip" type="button" 
+                  aria-label="${msg('restartLoginTooltip')}" onclick="location.href='${url.loginRestartFlowUrl}'">
+                <i class="fa-sync-alt fas" aria-hidden="true"></i>
+                <span class="kc-tooltip-text">${msg("restartLoginTooltip")}</span>
+            </button>
+          </div>
+        </div>
+      </@field.group>
+    </#macro>
+
+    <#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false>
+    <!DOCTYPE html>
+    <html class="${properties.kcHtmlClass!}" lang="${lang}"<#if realm.internationalizationEnabled> dir="${(locale.rtl)?then('rtl','ltr')}"</#if>>
+
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+        <meta name="color-scheme" content="light${darkMode?then(' dark', '')}">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+
+        <#if properties.meta?has_content>
+            <#list properties.meta?split(' ') as meta>
+                <meta name="${meta?split('==')[0]}" content="${meta?split('==')[1]}"/>
+            </#list>
+        </#if>
+        <title>${title!}</title>
+        <#if themeResources?? && themeResources.favicons?has_content>
+            <@themeResourceTags.renderFavicons themeResources.favicons url.resourcesPath />
+        <#else>
+            <link rel="icon" href="${url.resourcesPath}/img/favicon.ico" />
+        </#if>
+        <#if themeResources?? && themeResources.stylesCommon?has_content>
+            <@themeResourceTags.renderStyles themeResources.stylesCommon url.resourcesCommonPath />
+        <#elseif properties.stylesCommon?has_content>
+            <#list properties.stylesCommon?split(' ') as style>
+                <link href="${url.resourcesCommonPath}/${style}" rel="stylesheet" />
+            </#list>
+        </#if>
+        <#if themeResources?? && themeResources.styles?has_content>
+            <@themeResourceTags.renderStyles themeResources.styles url.resourcesPath />
+        <#elseif properties.styles?has_content>
+            <#list properties.styles?split(' ') as style>
+                <link href="${url.resourcesPath}/${style}" rel="stylesheet" />
+            </#list>
+        </#if>
+        <script type="importmap">
+            {
+                "imports": {
+                    "rfc4648": "${url.resourcesCommonPath}/vendor/rfc4648/rfc4648.js"
+                }
+            }
+        </script>
+        <#if darkMode>
+          <script type="module" async blocking="render">
+              <#outputformat "JavaScript">
+              const DARK_MODE_CLASS = ${properties.kcDarkModeClass?c};
+              const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+              updateDarkMode(mediaQuery.matches);
+              mediaQuery.addEventListener("change", (event) => updateDarkMode(event.matches));
+
+              function updateDarkMode(isEnabled) {
+                const { classList } = document.documentElement;
+
+                if (isEnabled) {
+                  classList.add(DARK_MODE_CLASS);
+                } else {
+                  classList.remove(DARK_MODE_CLASS);
+                }
+              }
+              </#outputformat>
+          </script>
+        </#if>
+        <#if themeResources?? && themeResources.scripts?has_content>
+            <@themeResourceTags.renderScripts themeResources.scripts url.resourcesPath "text/javascript" />
+        <#elseif properties.scripts?has_content>
+            <#list properties.scripts?split(' ') as script>
+                <script src="${url.resourcesPath}/${script}" type="text/javascript"></script>
+            </#list>
+        </#if>
+        <#if scripts??>
+            <#list scripts as script>
+                <script src="${script}" type="text/javascript"></script>
+            </#list>
+        </#if>
+        <script type="module" src="${url.resourcesPath}/js/passwordVisibility.js"></script>
+        <script type="module">
+            <#outputformat "JavaScript">
+            import { startSessionPolling } from ${(url.resourcesPath + "/js/authChecker.js")?c};
+
+            startSessionPolling(
+                ${url.ssoLoginInOtherTabsUrl?c}
+            );
+            </#outputformat>
+        </script>
+        <script type="module">
+            document.addEventListener("click", (event) => {
+                const link = event.target.closest("a[data-once-link]");
+
+                if (!link) {
+                    return;
+                }
+
+                if (link.getAttribute("aria-disabled") === "true") {
+                    event.preventDefault();
+                    return;
+                }
+
+                const { disabledClass } = link.dataset;
+
+                if (disabledClass) {
+                    link.classList.add(...disabledClass.trim().split(/\s+/));
+                }
+
+                link.setAttribute("role", "link");
+                link.setAttribute("aria-disabled", "true");
+            });
+        </script>
+        <#if authenticationSession??>
+            <script type="module">
+                 <#outputformat "JavaScript">
+                import { checkAuthSession } from ${(url.resourcesPath + "/js/authChecker.js")?c};
+
+                checkAuthSession(
+                    ${authenticationSession.authSessionIdHash?c}
+                );
+                </#outputformat>
+            </script>
+        </#if>
+        <script>
+          // Workaround for https://bugzilla.mozilla.org/show_bug.cgi?id=1404468
+          const isFirefox = true;
+        </script>
+    </head>
+
+    <body id="keycloak-bg" class="glass-page ${properties.kcBodyClass!}" data-page-id="login-${pageId}">
+    <div class="${properties.kcLogin!}">
+      <div class="${properties.kcLoginContainer!}">
+        <header id="kc-header" class="pf-v5-c-login__header">
+          <div id="kc-header-wrapper"
+                  class="pf-v5-c-brand">${kcSanitize(msg("loginTitleHtml",(realm.displayNameHtml!'')))?no_esc}</div>
+        </header>
+        <main class="${properties.kcLoginMain!}">
+          <div class="${properties.kcLoginMainHeader!}">
+            <h1 class="${properties.kcLoginMainTitle!}" id="kc-page-title"><#nested "header"></h1>
+            <#if realm.internationalizationEnabled  && locale.supported?size gt 1>
+            <div class="${properties.kcLoginMainHeaderUtilities!}">
+              <div class="${properties.kcInputClass!}">
+                <select
+                  aria-label="${msg("languages")}"
+                  id="login-select-toggle"
+                  onchange="if (this.value) window.location.href=this.value"
+                >
+                  <#list locale.supported?sort_by("label") as l>
+                    <option
+                      value="${l.url}"
+                      ${(l.languageTag == locale.currentLanguageTag)?then('selected','')}
+                    >
+                      ${l.label}
+                    </option>
+                  </#list>
+                </select>
+                <span class="${properties.kcFormControlUtilClass}">
+                  <span class="${properties.kcFormControlToggleIcon!}">
+                    <svg
+                      class="pf-v5-svg"
+                      viewBox="0 0 320 512"
+                      fill="currentColor"
+                      aria-hidden="true"
+                      role="img"
+                      width="1em"
+                      height="1em"
+                    >
+                      <path
+                        d="M31.3 192h257.3c17.8 0 26.7 21.5 14.1 34.1L174.1 354.8c-7.8 7.8-20.5 7.8-28.3 0L17.2 226.1C4.6 213.5 13.5 192 31.3 192z"
+                      >
+                      </path>
+                    </svg>
+                  </span>
+                </span>
+              </div>
+            </div>
+            </#if>
+          </div>
+          <div class="${properties.kcLoginMainBody!}">
+            <#if !(auth?has_content && auth.showUsername() && !auth.showResetCredentials())>
+                <#if displayRequiredFields>
+                    <div class="${properties.kcContentWrapperClass!}">
+                        <div class="${properties.kcLabelWrapperClass!} subtitle">
+                            <span class="${properties.kcInputHelperTextItemTextClass!}">
+                              <span class="${properties.kcInputRequiredClass!}">*</span> ${msg("requiredFields")}
+                            </span>
+                        </div>
+                    </div>
+                </#if>
+            <#else>
+                <#if displayRequiredFields>
+                    <div class="${properties.kcContentWrapperClass!}">
+                        <div class="${properties.kcLabelWrapperClass!} subtitle">
+                            <span class="${properties.kcInputHelperTextItemTextClass!}">
+                              <span class="${properties.kcInputRequiredClass!}">*</span> ${msg("requiredFields")}
+                            </span>
+                        </div>
+                        <div class="${properties.kcFormClass} ${properties.kcContentWrapperClass}">
+                            <#nested "show-username">
+                            <@username />
+                        </div>
+                    </div>
+                <#else>
+                    <div class="${properties.kcFormClass} ${properties.kcContentWrapperClass}">
+                      <#nested "show-username">
+                      <@username />
+                    </div>
+                </#if>
+            </#if>
+
+            <#-- App-initiated actions should not see warning messages about the need to complete the action -->
+            <#-- during login.                                                                               -->
+            <#if displayMessage && message?has_content && (message.type != 'warning' || !isAppInitiatedAction??)>
+                <div class="${properties.kcAlertClass!} pf-m-${(message.type = 'error')?then('danger', message.type)}">
+                    <div class="${properties.kcAlertIconClass!}">
+                        <#if message.type = 'success'><span class="${properties.kcFeedbackSuccessIcon!}"></span></#if>
+                        <#if message.type = 'warning'><span class="${properties.kcFeedbackWarningIcon!}"></span></#if>
+                        <#if message.type = 'error'><span class="${properties.kcFeedbackErrorIcon!}"></span></#if>
+                        <#if message.type = 'info'><span class="${properties.kcFeedbackInfoIcon!}"></span></#if>
+                    </div>
+                    <span class="${properties.kcAlertTitleClass!} kc-feedback-text">${message.summary}</span>
+                </div>
+            </#if>
+
+            <#nested "form">
+
+            <#if auth?has_content && auth.showTryAnotherWayLink()>
+              <form id="kc-select-try-another-way-form" action="${url.loginAction}" method="post" novalidate="novalidate">
+                  <input type="hidden" name="tryAnotherWay" value="on"/>
+                  <a id="try-another-way" href="javascript:document.forms['kc-select-try-another-way-form'].requestSubmit()"
+                      class="${properties.kcButtonSecondaryClass} ${properties.kcButtonBlockClass} ${properties.kcMarginTopClass}">
+                        ${msg("doTryAnotherWay")}
+                  </a>
+              </form>
+            </#if>
+
+            <#if switchOrganizationEnabled?? && switchOrganizationEnabled>
+              <form id="kc-switch-organization-form" action="${url.loginAction}" method="post" novalidate="novalidate">
+                  <input type="hidden" name="switchOrganization" value="true"/>
+                  <a id="switch-organization" href="javascript:document.forms['kc-switch-organization-form'].requestSubmit()"
+                      class="${properties.kcButtonSecondaryClass} ${properties.kcButtonBlockClass} ${properties.kcMarginTopClass}">
+                        ${msg("doSwitchOrganization")}
+                  </a>
+              </form>
+            </#if>
+
+              <div class="${properties.kcLoginMainFooter!}">
+                  <#nested "socialProviders">
+
+                  <#if displayInfo>
+                      <div id="kc-info" class="${properties.kcLoginMainFooterBand!} ${properties.kcFormClass}">
+                          <div id="kc-info-wrapper" class="${properties.kcLoginMainFooterBandItem!}">
+                              <#nested "info">
+                          </div>
+                      </div>
+                  </#if>
+              </div>
+          </div>
+
+            <div class="${properties.kcLoginMainFooter!}">
+                <@loginFooter.content/>
+            </div>
+        </main>
+      </div>
+    </div>
+    </body>
+    </html>
+    </#macro>
+  terminal.css: |
+    /* Tema de login "blogdoft" - glassmorphism (base: glassmorphism/style.css).
+       Sobre keycloak.v2 (PatternFly 5). O nome terminal-v4.css e mantido por compatibilidade com o StatefulSet. */
+    *,*::before,*::after{box-sizing:border-box}
+    html{background:#6c58b0;min-height:100%}
+    body.glass-page{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6;margin:0;min-height:100vh;min-height:100dvh;overflow-x:hidden;position:relative}
+    body.glass-page::before,body.glass-page::after{content:"";border-radius:50%;filter:blur(70px);pointer-events:none;position:fixed;z-index:0}
+    body.glass-page::before{background:rgba(6,182,212,.35);height:320px;left:-80px;top:-60px;width:320px}
+    body.glass-page::after{background:rgba(99,102,241,.4);bottom:-100px;height:380px;right:-100px;width:380px}
+    /* Estrutura PatternFly: .pf-v5-c-login > __container > (__header, __main) */
+    .glass-page .pf-v5-c-login{background:none!important;display:flex;justify-content:center;min-height:100vh;min-height:100dvh;padding:20px;position:relative;z-index:1}
+    .glass-page .pf-v5-c-login__container{display:flex;flex-direction:column;justify-content:center;gap:16px;margin:auto;max-width:420px;padding:0;width:100%}
+    .glass-page .pf-v5-c-login__header{margin:0;padding:0;text-align:center}
+    .glass-page #kc-header-wrapper{color:#fff;font-size:1rem;font-weight:600;height:auto;letter-spacing:.02em;line-height:1.4;text-transform:none;width:auto}
+    .glass-page .pf-v5-c-login__main{-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.2);border-radius:24px;box-shadow:0 8px 32px rgba(0,0,0,.15);color:#fff;margin:0;max-width:none;padding:36px 40px;width:100%}
+    .glass-page .pf-v5-c-login__main-header{border:0;display:flex;flex-direction:column;gap:12px;margin:0 0 24px;padding:0;text-align:center}
+    .glass-page .pf-v5-c-login__main-header-utilities{display:flex;justify-content:center}
+    .glass-page .pf-v5-c-login__main-body{margin:0;padding:0}
+    .glass-page .pf-v5-c-login__main-footer{border:0;margin:0;padding:0}
+    #kc-page-title{color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.15);font-size:1.75rem;font-weight:700;line-height:1.25;margin:0;overflow-wrap:anywhere}
+    #login-select-toggle{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.25);border-radius:10px;color:#fff;font:inherit;font-size:.875rem;padding:6px 28px 6px 12px}
+    #login-select-toggle option{color:#1e1b4b}
+    .glass-page .pf-v5-c-alert{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.3);border-radius:12px;box-shadow:none;color:#fff;margin:0 0 20px;padding:12px 14px}
+    .glass-page .pf-v5-c-alert::before{display:none}
+    .glass-page .pf-v5-c-alert__title,.glass-page .pf-v5-c-alert__icon{color:#fff!important;font-size:.875rem}
+    .glass-page .pf-v5-c-alert.pf-m-danger{background:rgba(239,68,68,.2)!important;border-color:rgba(254,202,202,.6)}
+    .glass-page .pf-v5-c-alert.pf-m-success{background:rgba(34,197,94,.2)!important;border-color:rgba(134,239,172,.6)}
+    .glass-page .pf-v5-c-alert.pf-m-warning{background:rgba(245,158,11,.2)!important;border-color:rgba(252,211,77,.6)}
+
+    /* Campos */
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form__group{margin:0 0 20px}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form__group-label{padding:0 0 6px}
+    .glass-page .pf-v5-c-login__main label,.glass-page .pf-v5-c-login__main .pf-v5-c-form__label-text{color:rgba(255,255,255,.85);display:block;font-size:.875rem;font-weight:500}
+    .glass-page .pf-v5-c-login__main span.pf-v5-c-form-control{background:transparent!important;border:0!important;border-radius:12px!important;box-shadow:none!important;display:block;overflow:visible;padding:0!important;position:relative;width:100%}
+    .glass-page .pf-v5-c-login__main span.pf-v5-c-form-control::before,.glass-page .pf-v5-c-login__main span.pf-v5-c-form-control::after{display:none!important}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form-control>input,.glass-page .pf-v5-c-login__main input[type=text],.glass-page .pf-v5-c-login__main input[type=password],.glass-page .pf-v5-c-login__main input[type=email]{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.25)!important;border-radius:12px!important;caret-color:#fff;color:#fff!important;font:inherit;font-size:1rem;height:auto;margin:0;outline:none;padding:13px 16px!important;transition:all .3s cubic-bezier(.4,0,.2,1);width:100%}
+    .glass-page .pf-v5-c-login__main input::placeholder{color:rgba(255,255,255,.5)}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form-control>input:focus,.glass-page .pf-v5-c-login__main input[type=text]:focus,.glass-page .pf-v5-c-login__main input[type=password]:focus{background:rgba(255,255,255,.15)!important;border-color:#06b6d4!important;box-shadow:0 8px 25px rgba(6,182,212,.2)!important}
+    .glass-page .pf-v5-c-login__main input:-webkit-autofill,.glass-page .pf-v5-c-login__main input:-webkit-autofill:hover,.glass-page .pf-v5-c-login__main input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px #6b5bb5 inset!important;-webkit-text-fill-color:#fff!important;caret-color:#fff;transition:background-color 9999s ease-out 0s}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form-control.pf-m-error>input,.glass-page .pf-v5-c-login__main .pf-v5-c-form-control[class*="error"]>input{background:rgba(239,68,68,.12)!important;border-color:#fca5a5!important}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form-control[readonly],.glass-page .pf-v5-c-login__main input[readonly]{opacity:.8}
+
+    /* Grupo da senha (campo + botao mostrar/ocultar) */
+    .glass-page .pf-v5-c-login__main .pf-v5-c-input-group{align-items:stretch;display:flex;gap:0;position:relative}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-input-group__item.pf-m-fill{flex:1;min-width:0}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-input-group .pf-v5-c-form-control>input{border-bottom-right-radius:0!important;border-top-right-radius:0!important;border-right:0!important}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-input-group__item:not(.pf-m-fill){display:flex}
+    .glass-page .pf-v5-c-login__main button.pf-m-control{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.25)!important;border-left:0!important;border-radius:0 12px 12px 0!important;color:rgba(255,255,255,.8)!important;cursor:pointer;margin:0;padding:0 14px;width:auto}
+    .glass-page .pf-v5-c-login__main button.pf-m-control:hover{background:rgba(255,255,255,.2)!important;color:#fff!important}
+    .glass-page .pf-v5-c-login__main button.pf-m-control:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+
+    /* Textos auxiliares / erros / checkbox */
+    .glass-page .pf-v5-c-login__main .pf-v5-c-helper-text{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;margin-top:8px}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-helper-text__item,.glass-page .pf-v5-c-login__main .pf-v5-c-helper-text__item-text{color:rgba(255,255,255,.85);font-size:.875rem}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form__helper-text .pf-m-error,.glass-page .pf-v5-c-login__main .pf-m-error .pf-v5-c-helper-text__item-text,.glass-page .pf-v5-c-login__main .pf-m-error{color:#fecaca}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form__helper-text{margin-top:6px}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-check{align-items:center;display:flex;gap:8px}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-check__input{accent-color:#06b6d4;height:16px;margin:0;width:16px}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-check__label{color:rgba(255,255,255,.9);font-size:.875rem}
+    .glass-page .pf-v5-c-login__main a,.hint a{color:#67e8f9;font-weight:500;text-decoration:none;transition:color .3s}
+    .glass-page .pf-v5-c-login__main a:hover,.hint a:hover{color:#fff;text-decoration:underline}
+    .glass-page .pf-v5-c-login__main a:focus-visible{outline:2px solid #fff;outline-offset:2px;border-radius:4px}
+
+    /* Botao primario */
+    .glass-page .pf-v5-c-login__main button[type=submit],.glass-page .pf-v5-c-login__main input[type=submit],.glass-page .pf-v5-c-login__main a.pf-v5-c-button,.glass-page .pf-v5-c-login__main .pf-v5-c-button.pf-m-primary{background:linear-gradient(135deg,#6366f1 0%,#06b6d4 100%)!important;border:0!important;border-radius:12px!important;box-shadow:0 4px 15px rgba(99,102,241,.4);color:#fff!important;cursor:pointer;display:block;font:inherit;font-size:1rem;font-weight:600;padding:14px 24px;text-align:center;text-decoration:none;transition:all .3s cubic-bezier(.4,0,.2,1);width:100%}
+    .glass-page .pf-v5-c-login__main button[type=submit]:hover,.glass-page .pf-v5-c-login__main input[type=submit]:hover,.glass-page .pf-v5-c-login__main .pf-v5-c-button.pf-m-primary:hover{box-shadow:0 8px 25px rgba(99,102,241,.6);transform:translateY(-2px);text-decoration:none}
+    .glass-page .pf-v5-c-login__main button[type=submit]:active{transform:translateY(0)}
+    .glass-page .pf-v5-c-login__main button[type=submit]:disabled{cursor:wait;opacity:.7}
+    .glass-page .pf-v5-c-login__main button[type=submit]:focus-visible,.glass-page .pf-v5-c-login__main .pf-v5-c-button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-button.pf-m-secondary,.glass-page .pf-v5-c-login__main .pf-v5-c-button.pf-m-link{background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.25)!important;box-shadow:none}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form__actions{display:flex;flex-direction:column;gap:12px;margin:0}
+
+    /* Provedores sociais */
+    .glass-page .pf-v5-c-login__main-footer-band:not(:has(.pf-v5-u-color-200)){justify-content:center;margin:16px 0 0}
+    .glass-page .pf-v5-c-login__main-footer-band{background:none!important;border:0!important;align-items:center;color:rgba(255,255,255,.75);display:flex;font-size:.875rem;gap:16px;margin:24px 0 16px;padding:0;text-align:center}
+    .pf-v5-c-login__main-footer-band:has(.pf-v5-u-color-200)::before,.pf-v5-c-login__main-footer-band:has(.pf-v5-u-color-200)::after{background:rgba(255,255,255,.25);content:"";flex:1;height:1px}
+    #kc-social-providers ul{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));list-style:none;margin:0;padding:0}
+    #kc-social-providers li{margin:0;min-width:0}
+    #kc-social-providers a{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);align-items:center;background:rgba(255,255,255,.1)!important;border:1px solid rgba(255,255,255,.25)!important;border-radius:12px!important;color:#fff!important;display:flex;font-size:.875rem;font-weight:500;gap:8px;justify-content:center;padding:12px 16px;text-decoration:none!important;transition:all .3s}
+    #kc-social-providers a:hover{background:rgba(255,255,255,.18)!important;box-shadow:0 4px 15px rgba(0,0,0,.1);transform:translateY(-2px)}
+    #kc-social-providers svg{fill:#fff;height:18px;width:18px}
+    #kc-social-providers svg.google{fill:none}
+
+    /* Mensagens e rodape */
+    #kc-registration span,#kc-registration-container{color:rgba(255,255,255,.85)}
+    .glass-page .pf-v5-c-login__main p,.glass-page .pf-v5-c-login__main .instruction{color:rgba(255,255,255,.85)}
+
+    @media (max-width:480px){#kc-social-providers ul{grid-template-columns:1fr}.glass-page .pf-v5-c-login{padding:12px}.glass-page .pf-v5-c-login__main{border-radius:20px;padding:24px}#kc-page-title{font-size:1.5rem}#kc-social-providers li{flex-basis:100%}}
+    @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+    @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass-page .pf-v5-c-login__main{background:rgba(60,40,120,.55)!important}}
+
+    /* Ajustes de espacamento do PatternFly */
+    .glass-page .pf-v5-c-form{gap:0}
+    .glass-page .pf-v5-c-form__actions>*{margin:0!important}
+    .glass-page .pf-v5-c-form__group:last-child{margin-bottom:0}
+    .glass-page .pf-v5-c-button::after,.glass-page .pf-v5-c-button::before{display:none!important}
+    .glass-page .pf-v5-c-login__main-footer-band-item,.glass-page .pf-v5-u-color-200{color:rgba(255,255,255,.8)!important}
+    .glass-page #kc-info{margin:20px 0 0;text-align:center}
+    .glass-page #kc-info .pf-v5-c-login__main-footer-band-item{font-size:.875rem}
+    .glass-page #kc-info::before,.glass-page #kc-info::after{display:none}
+    .glass-page #kc-social-providers{margin:0}
+    .glass-page .pf-v5-c-form-control__utilities{display:none}
+    .glass-page #kc-info-wrapper,.glass-page #kc-registration-container,.glass-page #kc-registration{text-align:center;width:100%}
+    .glass-page .pf-v5-c-login__header,.glass-page #kc-header{margin:0!important;padding:0!important;min-height:0!important;height:auto!important}
+    .glass-page .pf-v5-c-login__container{grid-template-columns:1fr;grid-template-areas:none}
+    .glass-page .pf-v5-c-login__main-header{grid-template-columns:none}
+
+    .glass-page .pf-v5-c-form__label{align-items:baseline;display:flex;gap:4px}
+    .glass-page .pf-v5-c-form__label-required{color:#fecaca}
+    .glass-page .pf-v5-c-login__main-body>.pf-v5-c-form__group,.glass-page .subtitle{color:rgba(255,255,255,.8);font-size:.875rem;margin-bottom:12px}
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form__label{display:flex}
+    html,body.glass-page{height:auto}
   theme.properties: |
     parent=keycloak.v2
     import=common/keycloak
     styles=css/terminal-v4.css
     darkMode=false
-  template.ftl: |
-    <#import "theme-resources.ftl" as themeResourceTags>
-    <#macro registrationLayout bodyClass="" displayInfo=false displayMessage=true displayRequiredFields=false>
-    <!DOCTYPE html>
-    <html lang="${lang}"><head>
-      <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>${title!}</title>
-      <#if themeResources?? && themeResources.stylesCommon?has_content><@themeResourceTags.renderStyles themeResources.stylesCommon url.resourcesCommonPath />
-      <#elseif properties.stylesCommon?has_content><#list properties.stylesCommon?split(' ') as style><link href="${url.resourcesCommonPath}/${style}" rel="stylesheet"></#list></#if>
-      <#if themeResources?? && themeResources.styles?has_content><@themeResourceTags.renderStyles themeResources.styles url.resourcesPath />
-      <#elseif properties.styles?has_content><#list properties.styles?split(' ') as style><link href="${url.resourcesPath}/${style}" rel="stylesheet"></#list></#if>
-      <script type="importmap">{"imports":{"rfc4648":"${url.resourcesCommonPath}/vendor/rfc4648/rfc4648.js"}}</script>
-      <#if scripts??><#list scripts as script><script src="${script}" type="text/javascript"></script></#list></#if>
-    </head><body class="terminal-page ${bodyClass}" data-page-id="login-${pageId}">
-      <main class="term"><div class="bar" aria-hidden="true"><span class="dot r"></span><span class="dot y"></span><span class="dot g"></span><span>auth@blogdoft: ~/login</span></div>
-        <div class="terminal-body"><p class="line">Last login: authentication gateway ready</p><p class="line">Session requires authentication.</p>
-          <#if auth?has_content && auth.showUsername() && !auth.showResetCredentials()><div class="attempted-user"><#nested "show-username"></div>
-          <#else><h1 id="kc-page-title">&gt; <#nested "header"></h1></#if>
-          <#if displayMessage && message?has_content && (message.type != 'warning' || !isAppInitiatedAction??)><div class="terminal-message ${message.type}">${kcSanitize(message.summary)?no_esc}</div></#if>
-          <div id="kc-content"><div id="kc-content-wrapper"><#nested "form">
-            <#if auth?has_content && auth.showTryAnotherWayLink()><form id="kc-select-try-another-way-form" action="${url.loginAction}" method="post"><input type="hidden" name="tryAnotherWay" value="on"><p class="hint"><a href="#" onclick="document.forms['kc-select-try-another-way-form'].requestSubmit();return false;">// try another method</a></p></form></#if>
-            <#nested "socialProviders"><#if displayInfo><div id="kc-info" class="hint"><#nested "info"></div></#if>
-          </div></div>
-        </div>
-      </main>
-    </body></html>
-    </#macro>
-  terminal.css: |
-    *{box-sizing:border-box} html,body{min-height:100%}
-    body.terminal-page{align-items:center;background:#0a0e0a;background-image:linear-gradient(rgba(74,222,128,.04) 1px,transparent 1px);background-size:100% 3px;color:#4ade80;display:flex;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;justify-content:center;margin:0;min-height:100vh;padding:24px}
-    .term{background:#0d130d;border:1px solid #1d2b1d;border-radius:12px;box-shadow:0 0 60px rgba(74,222,128,.12);max-width:460px;overflow:hidden;width:100%}
-    .bar{align-items:center;background:#111a11;border-bottom:1px solid #1d2b1d;display:flex;gap:7px;padding:11px 14px}.dot{border-radius:50%;height:11px;width:11px}.r{background:#f87171}.y{background:#fbbf24}.g{background:#34d399}.bar span:last-child{color:#3f513f;font-size:.75rem;letter-spacing:.04em;margin-left:8px}
-    .terminal-body{padding:26px 26px 32px}.line{color:#3f9b57;font-size:.82rem;margin:0 0 6px}#kc-page-title{color:#bbf7d0;font-size:1rem;font-weight:700;margin:14px 0 22px}#kc-page-title::after{animation:blink 1s steps(1) infinite;content:"▌";margin-left:2px}@keyframes blink{50%{opacity:0}}
-    #kc-content label{color:#3f9b57;display:block;font-size:.78rem;margin:0 0 6px}#kc-content label::before{color:#86efac;content:"$ "}
-    #kc-content .pf-v5-c-form-control{background:transparent!important;border:0!important;border-radius:8px!important;box-shadow:none!important;display:block;margin:0 0 18px;overflow:hidden;padding:0!important}#kc-content .pf-v5-c-form-control>input{background:#0a0f0a;border:1px solid #1f3320;border-radius:8px!important;caret-color:#4ade80;color:#bbf7d0;font-family:inherit;font-size:.9rem;margin:0;padding:11px 13px;width:100%}#kc-content input::placeholder{color:#2d4a2f}#kc-content .pf-v5-c-form-control>input:focus{border-color:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.12);outline:none}#kc-content input:-webkit-autofill,#kc-content input:-webkit-autofill:hover,#kc-content input:-webkit-autofill:focus{-webkit-box-shadow:0 0 0 1000px #0a0f0a inset!important;-webkit-text-fill-color:#bbf7d0!important;caret-color:#4ade80;transition:background-color 9999s ease-out 0s}
-    #kc-content .pf-v5-c-input-group{align-items:stretch;border-radius:8px;display:flex;overflow:hidden}#kc-content .pf-v5-c-input-group__item.pf-m-fill{flex:1}#kc-content .pf-v5-c-input-group .pf-v5-c-form-control{border-radius:8px 0 0 8px!important;margin:0 0 18px}#kc-content .pf-v5-c-input-group .pf-v5-c-form-control>input{border-radius:8px 0 0 8px!important}#kc-content button.pf-m-control{background:#0a0f0a;border:1px solid #1f3320;border-left:0;border-radius:0 8px 8px 0!important;color:#86efac;margin:0 0 18px;padding:0 13px;width:auto}#kc-content button.pf-m-control:hover{background:#111a11;color:#bbf7d0}
-    #kc-content button:not(.pf-m-control),#kc-content input[type="submit"]{background:transparent;border:1px solid #4ade80;border-radius:8px;color:#4ade80;cursor:pointer;font-family:inherit;font-size:.9rem;font-weight:700;letter-spacing:.05em;padding:12px;width:100%}#kc-content button:not(.pf-m-control):hover,#kc-content input[type="submit"]:hover{background:#4ade80;color:#0a0e0a}.hint,.attempted-user{color:#3f513f;font-size:.75rem;margin:18px 0 0}.hint a,#kc-content a{border-bottom:1px dashed #3f9b57;color:#86efac;text-decoration:none}.terminal-message{border:1px solid #3f9b57;color:#bbf7d0;font-size:.78rem;margin:0 0 18px;padding:10px}.terminal-message.error{border-color:#f87171;color:#fca5a5}
