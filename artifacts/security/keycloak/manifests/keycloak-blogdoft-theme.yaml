@@ -410,6 +410,11 @@ data:
     .glass-page .pf-v5-c-login__main-body>.pf-v5-c-form__group,.glass-page .subtitle{color:rgba(255,255,255,.8);font-size:.875rem;margin-bottom:12px}
     .glass-page .pf-v5-c-login__main .pf-v5-c-form__label{display:flex}
     html,body.glass-page{height:auto}
+    /* Esconde o "revelar senha" nativo do navegador (o Keycloak ja tem o seu botao) */
+    .glass-page input[type=password]::-ms-reveal,.glass-page input[type=password]::-ms-clear{display:none}
+    .glass-page input[type=password]::-webkit-credentials-auto-fill-button,.glass-page input[type=password]::-webkit-textfield-decoration-container .reveal{display:none!important}
+    /* Espaco entre botoes de acao consecutivos (ex.: Sign In / Passkey) */
+    .glass-page .pf-v5-c-login__main .pf-v5-c-form__group+.pf-v5-c-form__group .pf-v5-c-button+.pf-v5-c-button,.glass-page #authenticateWebAuthnButton{margin-top:12px!important}
   theme.properties: |
     parent=keycloak.v2
     import=common/keycloak
