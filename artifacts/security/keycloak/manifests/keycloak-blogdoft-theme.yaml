@@ -298,9 +298,9 @@ data:
     </body>
     </html>
     </#macro>
-  terminal.css: |
+  glass.css: |
     /* Tema de login "blogdoft" - glassmorphism (base: glassmorphism/style.css).
-       Sobre keycloak.v2 (PatternFly 5). O nome terminal-v4.css e mantido por compatibilidade com o StatefulSet. */
+       Sobre keycloak.v2 (PatternFly 5). Ao mudar o CSS, incremente o sufixo (glass-v1 -> glass-v2) em theme.properties e no StatefulSet: o Keycloak serve /resources com max-age alto e o navegador so rebusca se a URL mudar. */
     *,*::before,*::after{box-sizing:border-box}
     html{background:#6c58b0;min-height:100%}
     body.glass-page{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;line-height:1.6;margin:0;min-height:100vh;min-height:100dvh;overflow-x:hidden;position:relative}
@@ -418,5 +418,5 @@ data:
   theme.properties: |
     parent=keycloak.v2
     import=common/keycloak
-    styles=css/terminal-v4.css
+    styles=css/glass-v1.css
     darkMode=false

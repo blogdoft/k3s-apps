@@ -76,6 +76,9 @@ spec:
               value: "false"
             - name: KC_HEALTH_ENABLED
               value: "true"
+            # Cache dos recursos estaticos dos temas no navegador (default 30 dias, URL nao muda com o conteudo)
+            - name: KC_SPI_THEME__STATIC_MAX_AGE
+              value: "3600"
             - name: 'KC_CACHE'
               value: 'ispn'
             # Passing the Pod's IP primary address to the JGroups clustering as this is required in IPv6 only setups
@@ -168,8 +171,8 @@ spec:
             items:
               - key: theme.properties
                 path: theme.properties
-              - key: terminal.css
-                path: resources/css/terminal-v4.css
+              - key: glass.css
+                path: resources/css/glass-v1.css
               - key: template.ftl
                 path: template.ftl
         - name: keycloak-service-management-login-theme
