@@ -5,7 +5,7 @@ data:
   theme.properties: |
     # Tema de login do LavaJato. Estende o keycloak.v2 e só troca estilo e marca; espelha o visual do frontend (Aura/Meu Lava Jato, primário emerald, Lato).
     parent=keycloak.v2
-    styles=css/styles.css css/lavajato.css
+    styles=css/styles.css css/lavajato.css?v=2
     # segue prefers-color-scheme do navegador (o app também parte do tema do sistema); as cores escuras estão em lavajato.css
     darkMode=true
   lavajato.css: |
