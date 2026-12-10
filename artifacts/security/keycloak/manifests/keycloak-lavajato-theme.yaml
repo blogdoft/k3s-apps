@@ -397,7 +397,6 @@ data:
     darkMode=true
     favIcon=/favicon.ico
     favIconType=image/x-icon
-    logoUrl=${env.LANDING_URL:https://www.meulavajato.com.br}
     logoUrl=https://meulavajato.blogdoft.dev/
   account-lavajato.css: |
     /* LavaJato — tema do Console da Conta do Keycloak (keycloak.v3, PatternFly 5). Mesmos tokens do tema de login (emerald 700 no lugar do 500 do Aura,
