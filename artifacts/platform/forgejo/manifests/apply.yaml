@@ -32,7 +32,7 @@ spec:
 
       containers:
         - name: forgejo
-          image: codeberg.org/forgejo/forgejo:16
+          image: codeberg.org/forgejo/forgejo:17.0.3
           imagePullPolicy: IfNotPresent
 
           env:
