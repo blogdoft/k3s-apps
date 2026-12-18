@@ -179,7 +179,7 @@ spec:
             value: "6379"
           - name: TRANSFORMERS_CACHE
             value: /cache
-          image: ghcr.io/immich-app/immich-machine-learning:v3.4.2-cuda
+          image: ghcr.io/immich-app/immich-machine-learning:v4.0.0-cuda
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3
@@ -238,7 +238,7 @@ spec:
   revisionHistoryLimit: 3
   replicas: 1
   strategy:
-    type: RollingUpdate
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/controller: main
@@ -283,7 +283,7 @@ spec:
                 name: immich-secrets
           - name: REDIS_PORT
             value: "6379"
-          image: ghcr.io/immich-app/immich-server:v3.4.2
+          image: ghcr.io/immich-app/immich-server:v4.0.0
           imagePullPolicy: IfNotPresent
           livenessProbe:
             failureThreshold: 3
@@ -322,6 +322,8 @@ spec:
             name: config
           - mountPath: /data
             name: data
+          - mountPath: /cache
+            name: server-cache
       volumes: 
         - configMap:
             name: immich-immich-config
@@ -329,6 +331,9 @@ spec:
         - name: data
           persistentVolumeClaim:
             claimName: immich-library
+        - name: server-cache
+          persistentVolumeClaim:
+            claimName: immich-server-cache
 ---
 # Source: immich/templates/server.yaml
 apiVersion: networking.k8s.io/v1

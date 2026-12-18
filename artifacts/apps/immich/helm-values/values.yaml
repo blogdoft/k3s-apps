@@ -3,7 +3,7 @@ controllers:
     containers:
       main:
         image:
-          tag: v3.4.2
+          tag: v4.0.0
         env:
           REDIS_HOSTNAME: redis-server.redis-server.svc.cluster.local
           REDIS_PORT: "6379"
@@ -34,8 +34,15 @@ valkey:
 
 server:
   enabled: true
+  persistence:
+    server-cache:
+      enabled: true
+      existingClaim: immich-server-cache
+      globalMounts:
+        - path: /cache
   controllers:
     main:
+      strategy: Recreate
       pod:
         runtimeClassName: nvidia
       containers:
@@ -87,7 +94,7 @@ machine-learning:
       containers:
         main:
           image:
-            tag: v3.4.2-cuda
+            tag: v4.0.0-cuda
           env:
             NVIDIA_DRIVER_CAPABILITIES: compute,utility
           resources:

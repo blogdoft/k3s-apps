@@ -1,12 +1,12 @@
 # Immich
 
-Chart: https://github.com/immich-app/immich-charts (`immich/immich` 0.12.0, imagens v3.4.2)
+Chart: https://github.com/immich-app/immich-charts (`immich/immich` 0.12.0, imagens v4.0.0)
 
 Galeria de fotos/vídeos. Sobe o server e o machine-learning (reconhecimento
 facial, busca inteligente). Postgres e Redis são **externos ao chart**:
 
 - Postgres: externo ao cluster, precisa ter a extensão **VectorChord**
-  (ou pgvecto.rs) instalada.
+  instalada.
 - Redis: o `redis-server` existente (`redis-server.redis-server.svc.cluster.local:6379`,
   com senha). O Valkey do chart está desabilitado (`valkey.enabled: false`).
 
@@ -55,7 +55,7 @@ pasta `nvidia/`, com time-slicing de 4 réplicas). Os pods usam
 `runtimeClassName: nvidia` e pedem `nvidia.com/gpu: 1`; as réplicas
 compartilham os 12 GB de VRAM sem isolamento de memória.
 
-- **Machine learning:** imagem `v3.4.2-cuda`.
+- **Machine learning:** imagem `v4.0.0-cuda`.
 - **Transcodificação:** `ffmpeg.accel: nvenc` com `accelDecode` na
   configuração do Immich (`immich.configuration`). Se o admin salvar outras
   configurações pela UI, confira se o ConfigMap não as sobrescreve.
@@ -67,6 +67,7 @@ Para validar após o deploy: `kubectl exec -n immich deploy/immich-machine-learn
 - `immich-library` (`longhorn-fast`, **100Gi**, RWO): fotos e vídeos. PVCs
   Longhorn só crescem; para aumentar, edite `library-pvc.yaml` e confira o PVC
   no cluster.
+- `immich-server-cache` (`longhorn-fast`, 5Gi): cache descartável do servidor.
 - `immich-machine-learning` (`longhorn-fast`, 10Gi): cache dos modelos de ML,
   evita rebaixá-los a cada restart.
 
